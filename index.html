@@ -1,0 +1,878 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e1912">
+<link rel="icon" href="data:,">
+<title>Verstoppertje</title>
+<style>
+/* Ontwerp: bosgroen voor verstopte spelers, oranje voor de zoeker. Grote knoppen en cijfers, leesbaar buiten in de zon. */
+:root {
+  --bg: #eef1e7;
+  --surface: #fbfcf7;
+  --ink: #15231a;
+  --muted: #566a5c;
+  --line: #d0d9c5;
+  --hider: #1f6f4a;
+  --hider-ink: #ffffff;
+  --seeker: #c2410c;
+  --seeker-ink: #ffffff;
+  --good: #1f6f4a;
+  --warn: #8a5a00;
+  --bad: #b42318;
+  --accent: var(--hider);
+  --accent-ink: var(--hider-ink);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1912;
+    --surface: #16251b;
+    --ink: #e7f0e2;
+    --muted: #9db0a2;
+    --line: #2a3e30;
+    --hider: #5fcf91;
+    --hider-ink: #0b1a11;
+    --seeker: #ff9a5c;
+    --seeker-ink: #1d0d03;
+    --good: #5fcf91;
+    --warn: #e6b84a;
+    --bad: #ff8577;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.45 ui-rounded, "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  -webkit-text-size-adjust: 100%;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-top: max(12px, env(safe-area-inset-top, 0px));
+  padding-bottom: max(24px, env(safe-area-inset-bottom, 0px));
+  min-height: 100vh;
+}
+body[data-role="seeker"] { --accent: var(--seeker); --accent-ink: var(--seeker-ink); }
+[hidden] { display: none !important; }
+.wrap { max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.brand { font-weight: 800; font-size: 1.15rem; letter-spacing: .01em; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.chip { font-size: .8rem; padding: 3px 9px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.chip.code { color: var(--ink); font-weight: 800; letter-spacing: .12em; }
+.chip.ok { color: var(--good); border-color: var(--good); }
+.chip.bad { color: var(--bad); border-color: var(--bad); }
+.chip.wait { color: var(--warn); border-color: var(--warn); }
+h1 { font-size: 1.9rem; line-height: 1.1; margin: 6px 0 0; text-wrap: balance; }
+h2 { font-size: 1.05rem; margin: 0 0 8px; }
+p { margin: 0; }
+.muted { color: var(--muted); }
+.small { font-size: .88rem; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.card.accent { border-color: var(--accent); }
+.field { display: flex; flex-direction: column; gap: 4px; }
+label { font-size: .85rem; color: var(--muted); font-weight: 600; }
+input[type=text] {
+  font: inherit; font-size: 1.1rem; padding: 12px 12px; min-height: 48px; border-radius: 10px;
+  border: 2px solid var(--line); background: var(--bg); color: var(--ink); width: 100%;
+}
+input[type=text]:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+input.code-in { text-transform: uppercase; letter-spacing: .3em; text-align: center; font-weight: 800; }
+button {
+  font: inherit; font-weight: 700; min-height: 48px; padding: 10px 16px; border-radius: 10px;
+  border: 2px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer;
+}
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+button.ghost { background: transparent; }
+button.danger { border-color: var(--bad); color: var(--bad); }
+button.armed { background: var(--bad); color: #fff; border-color: var(--bad); }
+button:disabled { opacity: .45; cursor: not-allowed; }
+button.sm { min-height: 40px; padding: 6px 12px; font-size: .9rem; }
+.row { display: flex; gap: 8px; align-items: center; }
+.row.wrap-row { flex-wrap: wrap; }
+.row > .grow { flex: 1; min-width: 0; }
+.seg { display: flex; gap: 6px; flex-wrap: wrap; }
+.seg button { min-height: 44px; min-width: 52px; padding: 6px 12px; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.dot { width: 26px; height: 26px; border-radius: 50%; display: inline-grid; place-items: center; font-size: .8rem; font-weight: 800; color: #fff; flex: none; }
+.players { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.players li { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.players .nm { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.badge { font-size: .72rem; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: var(--bg); border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.badge.seek { background: var(--seeker); color: var(--seeker-ink); border-color: var(--seeker); }
+.badge.good { color: var(--good); border-color: var(--good); }
+.big { font-size: clamp(3.6rem, 22vw, 5.5rem); line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.02em; color: var(--accent); }
+.center { text-align: center; align-items: center; }
+.code-big { font-size: 2.6rem; font-weight: 800; letter-spacing: .25em; padding-left: .25em; }
+.note { border-left: 4px solid var(--warn); padding: 8px 10px; background: var(--bg); border-radius: 0 8px 8px 0; font-size: .9rem; }
+.note.bad { border-color: var(--bad); }
+.banner { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--warn); color: #fff; padding: 8px 12px; border-radius: 10px; font-weight: 700; font-size: .9rem; }
+canvas#radar { display: block; margin: 0 auto; max-width: 100%; }
+.hit { display: flex; flex-direction: column; gap: 6px; padding: 10px 0; border-top: 1px solid var(--line); }
+.hit:first-child { border-top: 0; padding-top: 0; }
+.hit .meta { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
+.hit .d { font-weight: 800; font-size: 1.15rem; }
+.hit svg { vertical-align: -3px; }
+a.btnlink { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 6px 12px; border-radius: 10px; border: 2px solid var(--line); color: var(--ink); text-decoration: none; font-weight: 700; font-size: .9rem; }
+#toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: max(20px, env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-weight: 600; max-width: min(92vw, 460px); z-index: 20; text-align: center; }
+@media (prefers-reduced-motion: no-preference) {
+  .big.pulse { animation: pulse 1s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .55; } }
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<script>
+(() => {
+'use strict';
+
+const $app = document.getElementById('app');
+const $toast = document.getElementById('toast');
+
+/* ---------- opslag, hulpfuncties ---------- */
+
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch { /* ignore */ } },
+  del(k) { try { localStorage.removeItem(k); } catch { /* ignore */ } },
+};
+function newPid() {
+  const a = new Uint8Array(12);
+  crypto.getRandomValues(a);
+  return Array.from(a, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+const h = (tag, attrs = {}, ...kids) => {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k === 'value') el.value = v;
+    else if (k === 'dataset') Object.assign(el.dataset, v);
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const kid of kids.flat()) {
+    if (kid == null || kid === false) continue;
+    el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+  }
+  return el;
+};
+const PALETTE = ['#1f6f4a', '#2563a8', '#9a3fb0', '#b8860b', '#0e7490', '#be185d', '#4d7c0f', '#7c3aed', '#b45309', '#0f766e'];
+
+const S = {
+  pid: store.get('vs.pid') || newPid(),
+  name: store.get('vs.name') || '',
+  code: store.get('vs.code') || '',
+  ws: null, wsOpen: false, wantJoin: null, retry: 0, retryTimer: null,
+  st: null, offset: 0, lastRevealN: null, prevPhase: null,
+  pos: null, geo: 'idle', watchId: null, lastSent: 0,
+  wake: null, audio: null,
+  confirm: null, confirmT: null,
+  rows: {},
+};
+store.set('vs.pid', S.pid);
+
+const now = () => Date.now() + S.offset;
+const clock = (t) => new Date(t - S.offset).toLocaleTimeString('nl-BE', { hour: '2-digit', minute: '2-digit' });
+function fmtCd(ms) {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+}
+function ageText(ms) {
+  const s = Math.max(0, Math.round(ms / 1000));
+  if (s < 10) return 'zojuist';
+  if (s < 60) return s + ' s geleden';
+  return Math.round(s / 60) + ' min geleden';
+}
+function fmtDist(m) {
+  if (m < 1000) return Math.round(m) + ' m';
+  return (m / 1000).toFixed(m < 10000 ? 1 : 0).replace('.', ',') + ' km';
+}
+function dist(a, b) {
+  const R = 6371000, rad = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * rad, dLng = (b.lng - a.lng) * rad;
+  const s = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(s)));
+}
+function bearing(a, b) {
+  const rad = Math.PI / 180;
+  const y = Math.sin((b.lng - a.lng) * rad) * Math.cos(b.lat * rad);
+  const x = Math.cos(a.lat * rad) * Math.sin(b.lat * rad) - Math.sin(a.lat * rad) * Math.cos(b.lat * rad) * Math.cos((b.lng - a.lng) * rad);
+  return (Math.atan2(y, x) / rad + 360) % 360;
+}
+const WINDS = ['N', 'NO', 'O', 'ZO', 'Z', 'ZW', 'W', 'NW'];
+const wind = (deg) => WINDS[Math.round(deg / 45) % 8];
+function arrow(deg) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('width', '20');
+  svg.setAttribute('height', '20');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.style.transform = `rotate(${Math.round(deg)}deg)`;
+  const p = document.createElementNS(ns, 'path');
+  p.setAttribute('d', 'M12 2l7 19-7-5-7 5z');
+  p.setAttribute('fill', 'currentColor');
+  svg.append(p);
+  return svg;
+}
+function colorFor(st, id) {
+  const i = st.players.findIndex((p) => p.id === id);
+  return PALETTE[(i < 0 ? 0 : i) % PALETTE.length];
+}
+const initial = (name) => (String(name).trim()[0] || '?').toUpperCase();
+function playerDot(st, p) {
+  return h('span', { class: 'dot', style: `background:${colorFor(st, p.id)}`, 'aria-hidden': 'true' }, initial(p.name));
+}
+let toastT = null;
+function toast(msg) {
+  $toast.textContent = msg;
+  $toast.hidden = false;
+  clearTimeout(toastT);
+  toastT = setTimeout(() => { $toast.hidden = true; }, 3800);
+}
+function twoTap(key, label, confirmLabel, cls, action) {
+  const armed = S.confirm === key;
+  const b = h('button', { type: 'button', class: cls + (armed ? ' armed' : '') }, armed ? confirmLabel : label);
+  b.addEventListener('click', () => {
+    if (S.confirm === key) {
+      S.confirm = null;
+      clearTimeout(S.confirmT);
+      action();
+      return;
+    }
+    S.confirm = key;
+    b.textContent = confirmLabel;
+    b.classList.add('armed');
+    clearTimeout(S.confirmT);
+    S.confirmT = setTimeout(() => {
+      if (S.confirm === key) {
+        S.confirm = null;
+        b.textContent = label;
+        b.classList.remove('armed');
+      }
+    }, 3500);
+  });
+  return b;
+}
+
+/* ---------- geluid, trillen, scherm aan ---------- */
+
+function unlockAudio() {
+  try {
+    if (!S.audio) {
+      const C = window.AudioContext || window.webkitAudioContext;
+      if (C) S.audio = new C();
+    }
+    if (S.audio && S.audio.state === 'suspended') S.audio.resume();
+  } catch { /* ignore */ }
+}
+function beep(freq, n) {
+  try {
+    if (!S.audio) return;
+    for (let i = 0; i < n; i++) {
+      const o = S.audio.createOscillator();
+      const g = S.audio.createGain();
+      o.frequency.value = freq;
+      o.connect(g);
+      g.connect(S.audio.destination);
+      const t = S.audio.currentTime + i * 0.28;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.3, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+      o.start(t);
+      o.stop(t + 0.22);
+    }
+  } catch { /* ignore */ }
+}
+function buzz(p) { try { if (navigator.vibrate) navigator.vibrate(p); } catch { /* ignore */ } }
+async function wantWake(on) {
+  try {
+    if (on && !S.wake && 'wakeLock' in navigator && document.visibilityState === 'visible') {
+      const lock = await navigator.wakeLock.request('screen');
+      S.wake = lock;
+      lock.addEventListener('release', () => { if (S.wake === lock) S.wake = null; });
+    } else if (!on && S.wake) {
+      const lock = S.wake;
+      S.wake = null;
+      await lock.release();
+    }
+  } catch { S.wake = null; }
+}
+
+/* ---------- locatie ---------- */
+
+function startGeo() {
+  if (S.watchId != null) return;
+  if (!('geolocation' in navigator)) { S.geo = 'unavailable'; updateGeoUI(); return; }
+  S.geo = S.pos ? 'ok' : 'asking';
+  try {
+    S.watchId = navigator.geolocation.watchPosition(onFix, onGeoErr, { enableHighAccuracy: true, maximumAge: 3000, timeout: 30000 });
+  } catch {
+    S.geo = 'unavailable';
+  }
+  updateGeoUI();
+}
+function stopGeo() {
+  if (S.watchId != null) { try { navigator.geolocation.clearWatch(S.watchId); } catch { /* ignore */ } }
+  S.watchId = null;
+  S.pos = null;
+  S.geo = 'idle';
+}
+function onFix(p) {
+  S.geo = 'ok';
+  S.pos = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy || 0, t: Date.now() };
+  sendPos(false);
+  updateGeoUI();
+  drawSeeker();
+}
+function onGeoErr(e) {
+  if (e && e.code === 1) {
+    S.geo = 'denied';
+    S.watchId = null;
+  } else if (e && e.code === 2 && !S.pos) {
+    S.geo = 'unavailable';
+  }
+  updateGeoUI();
+}
+function sendPos(force) {
+  if (!S.pos || !S.wsOpen || !S.st) return;
+  const t = Date.now();
+  if (!force && t - S.lastSent < 5000) return;
+  S.lastSent = t;
+  sendMsg({ type: 'pos', lat: S.pos.lat, lng: S.pos.lng, acc: S.pos.acc, age: t - S.pos.t });
+}
+function updateGeoUI() {
+  const chip = document.getElementById('geoChip');
+  if (chip) {
+    let txt = 'GPS aan?', cls = 'chip';
+    if (S.geo === 'ok' && S.pos) { txt = 'GPS ±' + Math.round(S.pos.acc) + ' m'; cls += ' ok'; }
+    else if (S.geo === 'asking' || S.geo === 'ok') { txt = 'GPS zoeken…'; cls += ' wait'; }
+    else if (S.geo === 'denied') { txt = 'GPS geblokkeerd'; cls += ' bad'; }
+    else if (S.geo === 'unavailable') { txt = 'Geen GPS'; cls += ' bad'; }
+    chip.textContent = txt;
+    chip.className = cls;
+  }
+  const note = document.getElementById('geoNote');
+  if (note) {
+    const bad = S.geo === 'denied' || S.geo === 'unavailable' || S.geo === 'idle';
+    note.hidden = !bad;
+    const msg = document.getElementById('geoMsg');
+    if (msg) {
+      msg.textContent = S.geo === 'denied'
+        ? 'Locatie is geblokkeerd voor deze site. Zet locatie aan in de instellingen van je browser en tik dan op de knop.'
+        : S.geo === 'unavailable'
+          ? 'Je apparaat geeft geen locatie door. Zet GPS aan en probeer opnieuw, of speel buiten.'
+          : 'Zonder locatie kan de zoeker je niet zien (en jij de anderen niet zoeken).';
+    }
+  }
+}
+function updateConn() {
+  const banner = document.getElementById('connBanner');
+  if (banner) banner.hidden = !(S.wantJoin && !S.wsOpen);
+  const chip = document.getElementById('connChip');
+  if (chip) {
+    chip.textContent = S.wsOpen ? 'online' : 'verbinden…';
+    chip.className = 'chip ' + (S.wsOpen ? 'ok' : 'wait');
+  }
+}
+
+/* ---------- verbinding ---------- */
+
+function sendMsg(obj) {
+  if (S.ws && S.ws.readyState === 1) S.ws.send(JSON.stringify(obj));
+}
+function sendJoin() {
+  const j = S.wantJoin;
+  if (!j) return;
+  sendMsg({ type: 'join', pid: S.pid, name: S.name, code: S.code, create: !!(j.create && !S.code) });
+}
+function connect() {
+  clearTimeout(S.retryTimer);
+  if (S.ws && (S.ws.readyState === 0 || S.ws.readyState === 1)) return;
+  const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
+  S.ws = ws;
+  ws.onopen = () => {
+    if (S.ws !== ws) return;
+    S.wsOpen = true;
+    S.retry = 0;
+    sendJoin();
+    updateConn();
+  };
+  ws.onmessage = (ev) => {
+    if (S.ws !== ws) return;
+    let m;
+    try { m = JSON.parse(ev.data); } catch { return; }
+    onMsg(m);
+  };
+  ws.onclose = () => {
+    if (S.ws !== ws) return;
+    S.wsOpen = false;
+    S.ws = null;
+    if (S.wantJoin) S.retryTimer = setTimeout(connect, Math.min(5000, 700 * ++S.retry));
+    updateConn();
+  };
+  ws.onerror = () => {};
+}
+function leaveLocal() {
+  S.wantJoin = null;
+  S.code = '';
+  store.del('vs.code');
+  S.st = null;
+  S.lastRevealN = null;
+  S.prevPhase = null;
+  clearTimeout(S.retryTimer);
+  const ws = S.ws;
+  S.ws = null;
+  S.wsOpen = false;
+  if (ws) { try { ws.close(); } catch { /* ignore */ } }
+  stopGeo();
+  wantWake(false);
+  render();
+}
+
+function onMsg(m) {
+  if (m.type === 'state') {
+    const prev = S.st;
+    S.offset = m.now - Date.now();
+    S.code = m.code;
+    store.set('vs.code', m.code);
+    const iAmSeeker = m.you === m.seekerId;
+    if (S.lastRevealN != null && m.phase === 'playing' && m.revealCount > S.lastRevealN) {
+      if (iAmSeeker) { buzz([200, 100, 200]); beep(880, 2); toast('Nieuwe locaties!'); }
+      else if (m.you !== m.seekerId) { buzz(120); toast('Je locatie is gedeeld met de zoeker.'); }
+    }
+    if (S.prevPhase === 'hiding' && m.phase === 'playing') {
+      if (iAmSeeker) { buzz([300, 100, 300]); beep(660, 3); toast('Zoeken maar!'); }
+      else toast('De zoeker gaat zoeken!');
+    }
+    S.lastRevealN = m.revealCount;
+    S.prevPhase = m.phase;
+    S.st = m;
+    if (!prev) sendPos(true);
+    render();
+  } else if (m.type === 'error') {
+    toast(m.msg || 'Er ging iets mis.');
+    if (m.fatal) leaveLocal();
+  } else if (m.type === 'left') {
+    leaveLocal();
+  }
+}
+
+/* ---------- acties ---------- */
+
+function begin(create) {
+  const nameEl = document.getElementById('name');
+  const codeEl = document.getElementById('code');
+  const name = (nameEl ? nameEl.value : S.name).trim().slice(0, 20);
+  if (!name) { toast('Vul eerst je naam in.'); if (nameEl) nameEl.focus(); return; }
+  let code = '';
+  if (!create) {
+    code = (codeEl ? codeEl.value : '').toUpperCase().replace(/[^A-Z]/g, '');
+    if (code.length !== 4) { toast('De spelcode heeft 4 letters.'); if (codeEl) codeEl.focus(); return; }
+  }
+  S.name = name;
+  store.set('vs.name', name);
+  S.code = code;
+  S.wantJoin = { create };
+  unlockAudio();
+  startGeo();
+  if (S.wsOpen) sendJoin(); else connect();
+  render();
+}
+const act = (obj) => () => sendMsg(obj);
+
+async function copyLink() {
+  const url = location.origin + location.pathname + '?code=' + S.code;
+  try {
+    if (navigator.share) { await navigator.share({ title: 'Verstoppertje', text: 'Doe mee met verstoppertje! Code: ' + S.code, url }); return; }
+  } catch { /* geannuleerd */ return; }
+  try {
+    await navigator.clipboard.writeText(url);
+    toast('Link gekopieerd.');
+  } catch {
+    toast('Kopiëren lukt niet. Geef de code door: ' + S.code);
+  }
+}
+
+/* ---------- schermen ---------- */
+
+function geoCard() {
+  return h('div', { class: 'note', id: 'geoNote', hidden: true },
+    h('p', { id: 'geoMsg' }),
+    h('div', { class: 'row', style: 'margin-top:8px' },
+      h('button', { type: 'button', class: 'sm', onclick: () => { unlockAudio(); S.watchId = null; startGeo(); } }, 'Locatie toestaan')));
+}
+
+function shell(view, st) {
+  return h('div', { class: 'wrap' },
+    h('header', { class: 'top' },
+      h('div', { class: 'brand' }, 'Verstoppertje'),
+      st ? h('div', { class: 'chips' },
+        h('span', { class: 'chip code', 'aria-label': 'Spelcode' }, st.code),
+        h('span', { id: 'geoChip', class: 'chip' }),
+        h('span', { id: 'connChip', class: 'chip' })) : null),
+    h('div', { id: 'connBanner', class: 'banner', hidden: true }, 'Verbinding verbroken. Opnieuw verbinden…'),
+    view);
+}
+
+function homeView() {
+  const params = new URLSearchParams(location.search);
+  const prefill = (params.get('code') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+  return h('div', { class: 'wrap' },
+    h('header', { class: 'top' }, h('div', { class: 'brand' }, 'Verstoppertje')),
+    h('h1', {}, 'Eén zoeker. Iedereen verstopt. Elke paar minuten een locatie-update.'),
+    h('p', { class: 'muted' }, 'Maak een spel, deel de code met je vrienden en kies wie zoekt. De zoeker krijgt op vaste momenten de GPS-locatie van alle verstopte spelers.'),
+    h('div', { class: 'card' },
+      h('div', { class: 'field' },
+        h('label', { for: 'name' }, 'Je naam'),
+        h('input', { type: 'text', id: 'name', maxlength: '20', autocomplete: 'nickname', value: S.name, placeholder: 'Bijvoorbeeld Lotte' })),
+      h('button', { type: 'button', class: 'primary', onclick: () => begin(true) }, 'Nieuw spel maken')),
+    h('div', { class: 'card' },
+      h('h2', {}, 'Meedoen met een spel'),
+      h('div', { class: 'field' },
+        h('label', { for: 'code' }, 'Spelcode (4 letters)'),
+        h('input', { type: 'text', id: 'code', class: 'code-in', maxlength: '4', autocapitalize: 'characters', autocomplete: 'off', spellcheck: 'false', value: prefill, placeholder: 'ABCD' })),
+      h('button', { type: 'button', onclick: () => begin(false) }, 'Meedoen')),
+    h('p', { class: 'muted small' }, 'Je locatie wordt alleen gedeeld terwijl je in een spel zit en alleen met de zoeker, op de update-momenten. Spelers zien elkaars locatie nooit. Na de ronde wordt alles gewist.'));
+}
+
+function connectingView() {
+  return h('div', { class: 'wrap' },
+    h('header', { class: 'top' }, h('div', { class: 'brand' }, 'Verstoppertje')),
+    h('div', { id: 'connBanner', class: 'banner', hidden: true }, 'Verbinding verbroken. Opnieuw verbinden…'),
+    h('div', { class: 'card center' }, h('p', {}, 'Verbinden met het spel…'),
+      h('button', { type: 'button', class: 'ghost', onclick: leaveLocal }, 'Annuleren')));
+}
+
+function leaveButton() {
+  return twoTap('leave', 'Spel verlaten', 'Zeker? Tik nogmaals', 'ghost danger', act({ type: 'leave' }));
+}
+
+function lobbyView(st) {
+  const isHost = st.you === st.hostId;
+  const online = st.players.filter((p) => p.online).length;
+  const rows = st.players.map((p) => h('li', {},
+    playerDot(st, p),
+    h('span', { class: 'nm' }, p.name + (p.id === st.you ? ' (jij)' : '')),
+    p.id === st.hostId ? h('span', { class: 'badge' }, 'host') : null,
+    p.id === st.seekerId ? h('span', { class: 'badge seek' }, 'zoeker') : null,
+    !p.online ? h('span', { class: 'badge' }, 'offline') : null,
+    isHost ? h('button', { type: 'button', class: 'sm', 'aria-pressed': String(p.id === st.seekerId), onclick: act({ type: 'seeker', id: p.id }) }, p.id === st.seekerId ? 'Zoeker ✓' : 'Maak zoeker') : null));
+
+  const seg = (label, opts, cur, key) => h('div', { class: 'field' },
+    h('label', {}, label),
+    h('div', { class: 'seg', role: 'group', 'aria-label': label },
+      opts.map((v) => h('button', {
+        type: 'button', 'aria-pressed': String(v === cur), disabled: !isHost,
+        onclick: act({ type: 'config', intervalMin: st.cfg.intervalMin, hideMin: st.cfg.hideMin, [key]: v }),
+      }, v + ' min'))));
+
+  return h('div', { class: 'wrap' },
+    h('div', { class: 'card center accent' },
+      h('p', { class: 'muted small' }, 'Spelcode'),
+      h('div', { class: 'code-big' }, st.code),
+      h('button', { type: 'button', class: 'sm', onclick: copyLink }, navigator.share ? 'Deel uitnodiging' : 'Kopieer link')),
+    h('div', { class: 'card' },
+      h('h2', {}, `Spelers (${st.players.length})`),
+      h('ul', { class: 'players' }, rows),
+      isHost ? h('button', { type: 'button', class: 'sm', onclick: () => {
+        const pool = st.players.filter((p) => p.online);
+        if (pool.length) sendMsg({ type: 'seeker', id: pool[Math.floor(Math.random() * pool.length)].id });
+      } }, 'Kies willekeurige zoeker') : null),
+    h('div', { class: 'card' },
+      h('h2', {}, 'Instellingen'),
+      seg('Tijd om te verstoppen', [1, 2, 3, 5, 10], st.cfg.hideMin, 'hideMin'),
+      seg('Locatie-update naar de zoeker, elke', [1, 2, 3, 5, 10, 15], st.cfg.intervalMin, 'intervalMin'),
+      !isHost ? h('p', { class: 'muted small' }, 'Alleen de host kan dit aanpassen.') : null),
+    geoCard(),
+    isHost
+      ? h('div', { class: 'card' },
+        h('button', { type: 'button', class: 'primary', disabled: online < 2, onclick: act({ type: 'start' }) }, 'Start het spel'),
+        h('p', { class: 'muted small' }, online < 2 ? 'Wacht tot er minstens 2 spelers zijn.' : (st.seekerId ? 'Iedereen behalve de zoeker verstopt zich.' : 'Kies je geen zoeker, dan wordt er bij de start één gekozen.')))
+      : h('div', { class: 'card center' }, h('p', { class: 'muted' }, 'Wachten tot de host het spel start…')),
+    h('div', { class: 'row' }, leaveButton()));
+}
+
+function hidingView(st) {
+  const seeker = st.you === st.seekerId;
+  return h('div', { class: 'wrap' },
+    h('div', { class: 'card center accent' },
+      h('h1', {}, seeker ? 'Ogen dicht en tellen' : 'Verstop je!'),
+      h('div', { class: 'big pulse', 'data-cd': 'hideEnd', dataset: { cd: 'hideEnd' } }, '–:––'),
+      h('p', { class: 'muted' }, seeker
+        ? `Je mag zoeken om ${clock(st.hideEnd)}. Daarna krijg je elke ${st.cfg.intervalMin} min de locatie van alle verstopte spelers.`
+        : `De zoeker mag beginnen om ${clock(st.hideEnd)}. Je locatie gaat voor het eerst naar de zoeker om ${clock(st.nextReveal)}, daarna elke ${st.cfg.intervalMin} min.`)),
+    geoCard(),
+    h('p', { class: 'muted small' }, 'Houd dit scherm open en je telefoon wakker. Als je scherm uitgaat, stopt je GPS en ziet de zoeker alleen je laatst bekende plek.'),
+    h('div', { class: 'row' }, leaveButton()));
+}
+
+function foundSummary(st) {
+  const hiders = st.players.filter((p) => p.id !== st.seekerId);
+  const f = hiders.filter((p) => p.found).length;
+  return `${f} van ${hiders.length} gevonden`;
+}
+
+function playingHider(st) {
+  const me = st.players.find((p) => p.id === st.you);
+  if (me && me.found) {
+    return h('div', { class: 'wrap' },
+      h('div', { class: 'card center' },
+        h('h1', {}, 'Je bent gevonden'),
+        h('p', { class: 'muted' }, 'Je locatie wordt niet meer gedeeld. Wacht tot de ronde klaar is.'),
+        h('p', { class: 'muted small' }, foundSummary(st))),
+      h('div', { class: 'row' }, leaveButton()));
+  }
+  return h('div', { class: 'wrap' },
+    h('div', { class: 'card center accent' },
+      h('p', { class: 'muted' }, 'Je locatie gaat naar de zoeker over'),
+      h('div', { class: 'big', dataset: { cd: 'nextReveal' } }, '–:––'),
+      st.revealCount > 0
+        ? h('p', { class: 'muted small' }, `Laatste update: ${clock(st.revealAt)} (nummer ${st.revealCount})`)
+        : h('p', { class: 'muted small' }, 'De zoeker heeft nog geen locaties gezien.')),
+    geoCard(),
+    h('div', { class: 'card' },
+      h('p', { class: 'muted small' }, 'Tussen twee updates ziet de zoeker niets van je. Je mag dus verplaatsen, maar hij krijgt bij de volgende update je laatste plek.'),
+      twoTap('found', 'Ik ben gevonden', 'Zeker? Tik nogmaals', 'primary', act({ type: 'found' })),
+      h('p', { class: 'muted small' }, foundSummary(st))),
+    h('p', { class: 'muted small' }, 'Houd dit scherm open en je telefoon wakker.'),
+    h('div', { class: 'row' }, leaveButton()));
+}
+
+function playingSeeker(st) {
+  const r = st.reveal;
+  S.rows = {};
+  const header = h('div', { class: 'card center accent' },
+    h('p', { class: 'muted' }, 'Volgende locatie-update over'),
+    h('div', { class: 'big', dataset: { cd: 'nextReveal' } }, '–:––'),
+    h('p', { class: 'muted small' }, r ? `Laatste update ${clock(r.at)} (nummer ${r.n}). ${foundSummary(st)}.` : `Nog geen update gehad. ${foundSummary(st)}.`));
+
+  let body = null;
+  if (r) {
+    const items = r.items.map((it) => ({ ...it }));
+    const list = h('div', {}, items.length === 0
+      ? h('p', { class: 'muted' }, 'Alle spelers zijn gevonden.')
+      : items.map((it) => {
+        const p = st.players.find((x) => x.id === it.id) || { id: it.id, name: it.name };
+        const refs = {
+          dist: h('span', { class: 'd' }, '…'),
+          dir: h('span', {}),
+          acc: h('span', { class: 'muted small' }),
+          age: h('span', { class: 'muted small', dataset: { age: it.pos ? String(it.pos.t) : '' } }),
+        };
+        S.rows[it.id] = refs;
+        const maps = it.pos ? h('a', { class: 'btnlink', href: `https://www.google.com/maps/search/?api=1&query=${it.pos.lat},${it.pos.lng}`, target: '_blank', rel: 'noopener noreferrer' }, 'Open in Maps') : null;
+        return h('div', { class: 'hit' },
+          h('div', { class: 'row' }, playerDot(st, p), h('strong', { class: 'grow' }, it.name)),
+          it.pos
+            ? h('div', { class: 'meta' }, refs.dist, refs.dir, refs.acc, refs.age)
+            : h('p', { class: 'muted' }, 'Locatie onbekend: de telefoon van deze speler geeft geen GPS-signaal door.'),
+          h('div', { class: 'row wrap-row' }, maps, twoTap('f' + it.id, 'Gevonden', 'Zeker? Tik nogmaals', 'sm', act({ type: 'found', id: it.id }))));
+      }));
+    body = h('div', { class: 'card' },
+      h('h2', {}, 'Waar zijn ze (noord boven)'),
+      h('canvas', { id: 'radar', role: 'img', 'aria-label': 'Radar met de laatst bekende plekken van de verstopte spelers' }),
+      S.pos ? null : h('p', { class: 'muted small' }, 'Zet je eigen locatie aan om afstand en richting te zien.'),
+      list);
+  } else {
+    body = h('div', { class: 'card' }, h('p', { class: 'muted' }, 'Zodra de eerste update er is, zie je hier waar iedereen was. Begin alvast met rondkijken.'));
+  }
+  return h('div', { class: 'wrap' }, header, geoCard(), body, h('div', { class: 'row' }, leaveButton()));
+}
+
+function playingView(st) {
+  return st.you === st.seekerId ? playingSeeker(st) : playingHider(st);
+}
+
+function endedView(st) {
+  const isHost = st.you === st.hostId;
+  const titles = {
+    all_found: 'Alle spelers zijn gevonden!',
+    host: 'De host heeft het spel gestopt.',
+    seeker_left: 'De zoeker heeft het spel verlaten.',
+    no_hiders: 'Er waren geen verstopte spelers meer.',
+  };
+  const hiders = st.players.filter((p) => p.id !== st.seekerId);
+  const found = hiders.filter((p) => p.found).sort((a, b) => a.foundAt - b.foundAt);
+  const lost = hiders.filter((p) => !p.found);
+  const seeker = st.players.find((p) => p.id === st.seekerId);
+  const rows = [
+    ...found.map((p) => h('li', {}, playerDot(st, p), h('span', { class: 'nm' }, p.name), h('span', { class: 'badge good' }, 'gevonden na ' + fmtCd(Math.max(0, p.foundAt - st.hideEnd))))),
+    ...lost.map((p) => h('li', {}, playerDot(st, p), h('span', { class: 'nm' }, p.name), h('span', { class: 'badge' }, 'niet gevonden'))),
+  ];
+  return h('div', { class: 'wrap' },
+    h('div', { class: 'card center accent' },
+      h('h1', {}, titles[st.endReason] || 'Het spel is afgelopen.'),
+      h('p', { class: 'muted' }, `Totale speeltijd ${fmtCd(st.endedAt - st.startedAt)}` + (seeker ? ` · zoeker was ${seeker.name}` : ''))),
+    h('div', { class: 'card' }, h('h2', {}, 'Uitslag'), h('ul', { class: 'players' }, rows)),
+    isHost
+      ? h('button', { type: 'button', class: 'primary', onclick: act({ type: 'again' }) }, 'Nieuwe ronde')
+      : h('p', { class: 'muted center' }, 'De host kan een nieuwe ronde starten.'),
+    h('div', { class: 'row' }, leaveButton()));
+}
+
+/* ---------- radar ---------- */
+
+function drawRadar(cv, me, items, st) {
+  const size = Math.max(220, Math.min(cv.parentElement.clientWidth - 28, 440));
+  const dpr = window.devicePixelRatio || 1;
+  cv.style.width = size + 'px';
+  cv.style.height = size + 'px';
+  cv.width = Math.round(size * dpr);
+  cv.height = Math.round(size * dpr);
+  const g = cv.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const cs = getComputedStyle(document.body);
+  const v = (n) => cs.getPropertyValue(n).trim();
+  const c = size / 2;
+  const R = c - 24;
+  g.clearRect(0, 0, size, size);
+
+  const located = items.filter((i) => i.pos);
+  let maxD = 0;
+  if (me) for (const i of located) maxD = Math.max(maxD, dist(me, i.pos));
+  const steps = [60, 120, 250, 500, 1000, 2000, 5000, 10000, 25000, 50000, 100000];
+  const scale = steps.find((s) => s >= maxD * 1.15) || 200000;
+
+  g.lineWidth = 1;
+  g.strokeStyle = v('--line');
+  g.fillStyle = v('--muted');
+  g.font = '11px ui-rounded, system-ui, sans-serif';
+  g.textAlign = 'left';
+  for (let k = 1; k <= 3; k++) {
+    const r = (R * k) / 3;
+    g.beginPath();
+    g.arc(c, c, r, 0, Math.PI * 2);
+    g.stroke();
+    g.fillText(fmtDist((scale * k) / 3), c + r * Math.SQRT1_2 + 3, c - r * Math.SQRT1_2 - 2);
+  }
+  g.beginPath();
+  g.moveTo(c - R, c); g.lineTo(c + R, c);
+  g.moveTo(c, c - R); g.lineTo(c, c + R);
+  g.stroke();
+  g.textAlign = 'center';
+  g.font = '700 12px ui-rounded, system-ui, sans-serif';
+  g.fillText('N', c, 13);
+
+  if (!me) {
+    g.fillStyle = v('--muted');
+    g.font = '14px ui-rounded, system-ui, sans-serif';
+    g.fillText('Jouw locatie is nodig voor de radar', c, c + 4);
+    return;
+  }
+  g.fillStyle = v('--accent');
+  g.beginPath();
+  g.arc(c, c, 6, 0, Math.PI * 2);
+  g.fill();
+
+  for (const it of located) {
+    const d = dist(me, it.pos);
+    const b = (bearing(me, it.pos) * Math.PI) / 180;
+    const r = Math.min(d / scale, 1) * R;
+    const x = c + r * Math.sin(b);
+    const y = c - r * Math.cos(b);
+    const col = colorFor(st, it.id);
+    const accPx = Math.min((it.pos.acc / scale) * R, R);
+    if (accPx > 8) {
+      g.fillStyle = col + '2a';
+      g.beginPath();
+      g.arc(x, y, accPx, 0, Math.PI * 2);
+      g.fill();
+    }
+    const fresh = now() - it.pos.t < 90000;
+    g.beginPath();
+    g.arc(x, y, 12, 0, Math.PI * 2);
+    if (fresh) { g.fillStyle = col; g.fill(); } else { g.fillStyle = v('--surface'); g.fill(); g.lineWidth = 3; g.strokeStyle = col; g.stroke(); g.lineWidth = 1; }
+    g.fillStyle = fresh ? '#fff' : col;
+    g.font = '800 12px ui-rounded, system-ui, sans-serif';
+    g.fillText(initial(it.name), x, y + 4);
+  }
+}
+
+function drawSeeker() {
+  const st = S.st;
+  if (!st || st.phase !== 'playing' || st.you !== st.seekerId || !st.reveal) return;
+  const cv = document.getElementById('radar');
+  if (!cv) return;
+  drawRadar(cv, S.pos, st.reveal.items, st);
+  const me = S.pos;
+  for (const it of st.reveal.items) {
+    const refs = S.rows[it.id];
+    if (!refs || !it.pos) continue;
+    if (me) {
+      const d = dist(me, it.pos);
+      const b = bearing(me, it.pos);
+      refs.dist.textContent = fmtDist(d);
+      refs.dir.replaceChildren(arrow(b), document.createTextNode(' ' + wind(b)));
+    } else {
+      refs.dist.textContent = '—';
+      refs.dir.replaceChildren();
+    }
+    refs.acc.textContent = '±' + it.pos.acc + ' m';
+  }
+}
+
+/* ---------- tekenen en tikken ---------- */
+
+function render() {
+  const st = S.st;
+  document.body.dataset.role = st && st.you === st.seekerId ? 'seeker' : 'hider';
+  let view;
+  if (!S.wantJoin && !st) view = homeView();
+  else if (!st) view = connectingView();
+  else {
+    const inner = st.phase === 'lobby' ? lobbyView(st)
+      : st.phase === 'hiding' ? hidingView(st)
+        : st.phase === 'playing' ? playingView(st)
+          : endedView(st);
+    view = shell(inner, st);
+  }
+  $app.replaceChildren(view);
+  wantWake(!!st && (st.phase === 'hiding' || st.phase === 'playing'));
+  tickUI();
+  updateGeoUI();
+  updateConn();
+  drawSeeker();
+}
+
+function tickUI() {
+  if (!S.st) return;
+  for (const el of document.querySelectorAll('[data-cd]')) {
+    const t = S.st[el.dataset.cd];
+    if (t) el.textContent = fmtCd(t - now());
+  }
+  for (const el of document.querySelectorAll('[data-age]')) {
+    const t = Number(el.dataset.age);
+    if (t) el.textContent = ageText(now() - t);
+  }
+}
+
+setInterval(tickUI, 500);
+setInterval(() => sendPos(true), 10000);
+window.addEventListener('resize', () => drawSeeker());
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  if (S.st) wantWake(S.st.phase === 'hiding' || S.st.phase === 'playing');
+  if (S.wantJoin && !S.wsOpen) connect();
+  sendPos(true);
+});
+window.addEventListener('online', () => { if (S.wantJoin && !S.wsOpen) connect(); });
+
+/* ---------- start ---------- */
+
+if (S.code && S.name) {
+  S.wantJoin = { create: false };
+  startGeo();
+  connect();
+}
+render();
+})();
+</script>
+</body>
+</html>
